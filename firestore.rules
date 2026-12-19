@@ -1,0 +1,204 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() <= 100 &&
+        data.preferredLanguage in ['AUTO', 'EN', 'HI', 'UR'] &&
+        data.themeMode in ['DARK', 'LIGHT', 'SYSTEM'] &&
+        data.voiceEnabled is bool &&
+        data.wakeWordEnabled is bool &&
+        data.autoSpeakReplies is bool &&
+        data.speechRate is number && data.speechRate >= 0.5 && data.speechRate <= 2.0 &&
+        data.requireConfirmCommands is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.role in ['USER', 'ASSISTANT', 'SYSTEM'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 16000 &&
+        data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+        data.hasAttachment is bool &&
+        (!('attachmentLabel' in data) || (data.attachmentLabel is string && data.attachmentLabel.size() <= 120)) &&
+        (!('modelUsed' in data) || (data.modelUsed is string && data.modelUsed.size() <= 80)) &&
+        data.errorFlag is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMemory(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.category in ['PREFERENCE', 'FACT', 'WORKFLOW', 'LANGUAGE'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 1000 &&
+        data.approved is bool &&
+        data.source in ['USER', 'ASSISTANT_SUGGESTED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.engine in ['AI', 'VOICE', 'AUTOMATION', 'BROWSER', 'SCREEN', 'SECURITY', 'DOCUMENT'] &&
+        data.actionType is string && data.actionType.size() >= 1 && data.actionType.size() <= 80 &&
+        data.details is string && data.details.size() <= 4000 &&
+        data.status in ['PENDING', 'APPROVED', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED', 'DENIED'] &&
+        data.permissionRequired is bool &&
+        (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDocument(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.folder is string && data.folder.size() >= 1 && data.folder.size() <= 80 &&
+        data.content is string && data.content.size() <= 20000 &&
+        data.docType in ['NOTE', 'CODE', 'SUMMARY', 'PLAN'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- USER PROFILE & SETTINGS ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'preferredLanguage', 'themeMode', 'voiceEnabled', 'wakeWordEnabled', 'autoSpeakReplies', 'speechRate', 'requireConfirmCommands', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'preferredLanguage', 'themeMode', 'voiceEnabled', 'wakeWordEnabled', 'autoSpeakReplies', 'speechRate', 'requireConfirmCommands', 'createdAt', 'updatedAt']);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'themeMode', 'voiceEnabled', 'wakeWordEnabled', 'autoSpeakReplies', 'speechRate', 'requireConfirmCommands', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- CONVERSATION MESSAGES ---
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(messageId) &&
+          isValidMessage(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'role', 'text', 'languageCode', 'hasAttachment', 'errorFlag', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'role', 'text', 'languageCode', 'hasAttachment', 'attachmentLabel', 'modelUsed', 'errorFlag', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) &&
+          isValidId(messageId) &&
+          isValidMessage(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().role == existing().role &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['text', 'languageCode', 'modelUsed', 'errorFlag', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      // --- LONG-TERM MEMORIES ---
+      match /memories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(memoryId) &&
+          isValidMemory(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'category', 'content', 'approved', 'source', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'category', 'content', 'approved', 'source', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) &&
+          isValidId(memoryId) &&
+          isValidMemory(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().source == existing().source &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['category', 'content', 'approved', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(memoryId);
+      }
+
+      // --- TASK EXECUTION HISTORY ---
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(taskId) &&
+          isValidTask(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'title', 'engine', 'actionType', 'details', 'status', 'permissionRequired', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'engine', 'actionType', 'details', 'status', 'permissionRequired', 'errorMessage', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) &&
+          isValidId(taskId) &&
+          isValidTask(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          existing().status in ['PENDING', 'APPROVED', 'RUNNING'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'details', 'errorMessage', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      // --- WORKSPACE DOCUMENTS ---
+      match /documents/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(docId) &&
+          isValidDocument(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'title', 'folder', 'content', 'docType', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'folder', 'content', 'docType', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) &&
+          isValidId(docId) &&
+          isValidDocument(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'folder', 'content', 'docType', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(docId);
+      }
+    }
+  }
+}

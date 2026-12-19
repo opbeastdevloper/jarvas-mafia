@@ -1,0 +1,8 @@
+{
+  "name": "Remix Jarvis AI",
+  "description": "Multilingual AI personal assistant with holographic voice core, persistent memory, task planning, screen analysis, and device automation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

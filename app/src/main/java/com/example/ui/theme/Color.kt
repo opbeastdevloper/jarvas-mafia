@@ -1,0 +1,31 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Dark Hologram Palette (Primary Jarvis Identity)
+val ArcCyan = Color(0xFF38BDF8)
+val ArcCyanBright = Color(0xFF7DD3FC)
+val ArcCyanGlow = Color(0xFF0EA5E9)
+val DeepVoid = Color(0xFF030914)
+val ObsidianSurface = Color(0xFF071324)
+val ElevatedHolo = Color(0xFF0C1D36)
+val HoloPanelHigh = Color(0xFF122847)
+val HoloOutline = Color(0xFF1E3A5F)
+val HoloOutlineBright = Color(0xFF2B5A8C)
+val IceText = Color(0xFFE6F4FF)
+val MistText = Color(0xFF91B1CE)
+val SignalEmerald = Color(0xFF10B981)
+val SignalAmber = Color(0xFFF59E0B)
+val EmergencyCrimson = Color(0xFFEF4444)
+val EmergencyContainerDark = Color(0xFF451218)
+
+// Clean Daylight Palette (Light Mode)
+val DaylightBlue = Color(0xFF0284C7)
+val DaylightBlueDeep = Color(0xFF0369A1)
+val DaylightSurface = Color(0xFFF2F7FC)
+val DaylightCard = Color(0xFFFFFFFF)
+val DaylightElevated = Color(0xFFE3EEF8)
+val DaylightOutline = Color(0xFFBFD4E8)
+val DaylightInk = Color(0xFF0B1C30)
+val DaylightMuted = Color(0xFF47637E)
+val DaylightEmergencyContainer = Color(0xFFFEE2E2)

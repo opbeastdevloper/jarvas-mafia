@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Per-user Jarvis AI preferences and configuration settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "preferredLanguage": { "type": "string", "enum": ["AUTO", "EN", "HI", "UR"], "description": "Active language mode." },
+        "themeMode": { "type": "string", "enum": ["DARK", "LIGHT", "SYSTEM"], "description": "App theme mode." },
+        "voiceEnabled": { "type": "boolean", "description": "Whether voice input is enabled." },
+        "wakeWordEnabled": { "type": "boolean", "description": "Whether Hey Jarvis wake-word listening is active while app is open." },
+        "autoSpeakReplies": { "type": "boolean", "description": "Whether assistant replies are spoken via TTS." },
+        "speechRate": { "type": "number", "description": "TTS speaking rate between 0.5 and 2.0." },
+        "requireConfirmCommands": { "type": "boolean", "description": "Whether confirmation is required before sensitive actions." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "preferredLanguage", "themeMode", "voiceEnabled", "wakeWordEnabled", "autoSpeakReplies", "speechRate", "requireConfirmCommands", "createdAt", "updatedAt"]
+    },
+    "ConversationMessage": {
+      "title": "ConversationMessage",
+      "description": "Persistent multi-turn conversation message.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "ASSISTANT", "SYSTEM"] },
+        "text": { "type": "string" },
+        "languageCode": { "type": "string" },
+        "hasAttachment": { "type": "boolean" },
+        "attachmentLabel": { "type": "string" },
+        "modelUsed": { "type": "string" },
+        "errorFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "text", "languageCode", "hasAttachment", "errorFlag", "createdAt", "updatedAt"]
+    },
+    "UserMemory": {
+      "title": "UserMemory",
+      "description": "Long-term user-approved fact or preference remembered by Jarvis.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string", "enum": ["PREFERENCE", "FACT", "WORKFLOW", "LANGUAGE"] },
+        "content": { "type": "string" },
+        "approved": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["USER", "ASSISTANT_SUGGESTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "content", "approved", "source", "createdAt", "updatedAt"]
+    },
+    "TaskExecution": {
+      "title": "TaskExecution",
+      "description": "Audit log entry for automation, voice, browser, screen, and AI tasks.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "engine": { "type": "string", "enum": ["AI", "VOICE", "AUTOMATION", "BROWSER", "SCREEN", "SECURITY", "DOCUMENT"] },
+        "actionType": { "type": "string" },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "RUNNING", "COMPLETED", "FAILED", "CANCELLED", "DENIED"] },
+        "permissionRequired": { "type": "boolean" },
+        "errorMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "engine", "actionType", "details", "status", "permissionRequired", "createdAt", "updatedAt"]
+    },
+    "WorkspaceDocument": {
+      "title": "WorkspaceDocument",
+      "description": "User note, code snippet, summary, or multi-step plan saved in Jarvis workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "folder": { "type": "string" },
+        "content": { "type": "string" },
+        "docType": { "type": "string", "enum": ["NOTE", "CODE", "SUMMARY", "PLAN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "folder", "content", "docType", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Per-user Jarvis settings and profile document."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "ConversationMessage" },
+      "description": "Per-user conversation history messages."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "UserMemory" },
+      "description": "Per-user long-term approved memory entries."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "TaskExecution" },
+      "description": "Per-user task execution and permission audit history."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "WorkspaceDocument" },
+      "description": "Per-user workspace documents, notes, code, and summaries."
+    }
+  }
+}
